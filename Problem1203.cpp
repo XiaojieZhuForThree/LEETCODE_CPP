@@ -64,9 +64,7 @@ public:
             vector<int> is = ibg[cur_g];
             int s = 0;
             for (int i : is) {
-                if (item_ind[i] == 0) {
-                    it.push_back(i);
-                }
+                if (item_ind[i] == 0) it.push_back(i);
             }
             while (s < size(is)) {
                 if (it.empty()) return {};
