@@ -1,3 +1,8 @@
+#include <string>
+#include <vector>
+using std::string;
+using std::vector;
+
 class Solution {
 public:
     bool matchReplacement(string s, string sub, vector<vector<char>>& mappings) {
