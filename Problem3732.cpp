@@ -6,16 +6,13 @@ using std::abs;
 class Solution {
 public:
     long long maxProduct(vector<int>& nums) {
-        long long first = 0, second = 0;
-        for (int x : nums) {
-            long long a = abs(static_cast<long long>(x));
-            if (a >= first) {
-                second = first;
-                first = a;
-            } else if (a > second) {
-                second = a;
-            }
+        long long f = 0, s = 0;
+        for (int i : nums) {
+            if (abs(i) > f) {
+                s = f;
+                f = abs(i);
+            } else if (abs(i) > s) s = abs(i);
         }
-        return 100000LL * first * second;
+        return 1e5 * f * s;
     }
 };
