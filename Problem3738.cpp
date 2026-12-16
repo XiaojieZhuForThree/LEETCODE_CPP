@@ -6,38 +6,22 @@ using std::max;
 class Solution {
 public:
     int longestSubarray(vector<int>& nums) {
-        int n = size(nums), ans = 1, cur = nums[0];
-        vector<int> uc(n, 1), c(n, 1), ruc(n, 1), rc(n, 1);
+        int n = size(nums);
+        vector<int> left(n, 1), right(n, 1);
+
         for (int i = 1; i < n; i++) {
-            if (nums[i] >= nums[i - 1]) {
-                uc[i] = 1 + uc[i - 1];
-                if (nums[i] < cur) {
-                    c[i] = uc[i];
-                    cur = nums[i];
-                }
-                else c[i] = 1 + max(c[i - 1], uc[i - 1]);
-            } else {
-                uc[i] = 1;
-                c[i] = 1 + uc[i - 1];
-                cur = nums[i - 1];
-            }
+            if (nums[i] >= nums[i - 1]) left[i] = left[i - 1] + 1;
         }
-        cur = nums[n - 1];
         for (int i = n - 2; i >= 0; i--) {
-            if (nums[i] <= nums[i + 1]) {
-                ruc[i] = 1 + ruc[i + 1];
-                if (nums[i] > cur) {
-                    rc[i] = ruc[i];
-                    cur = nums[i];
-                }
-                else rc[i] = 1 + max(ruc[i + 1], rc[i + 1]);
-            } else {
-                ruc[i] = 1;
-                rc[i] = 1 + ruc[i + 1];
-                cur = nums[i + 1];
-            }
+            if (nums[i] <= nums[i + 1]) right[i] = right[i + 1] + 1;
         }
-        for (int i = 0; i < n; i++) ans = max(ans, max(max(uc[i], c[i]), max(ruc[i], rc[i])));
+
+        int ans = 1;
+        for (int i = 0; i < n; i++) {
+            if (i > 0) ans = max(ans, left[i - 1] + 1);
+            if (i + 1 < n) ans = max(ans, right[i + 1] + 1);
+            if (i > 0 && i + 1 < n && nums[i - 1] <= nums[i + 1]) ans = max(ans, left[i - 1] + 1 + right[i + 1]);
+        }
         return ans;
     }
 };
