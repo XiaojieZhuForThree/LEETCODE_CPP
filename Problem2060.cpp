@@ -1,140 +1,70 @@
 #include <algorithm>
-#include <cstddef>
-#include <functional>
 #include <string>
 #include <unordered_set>
 
-using std::hash;
 using std::min;
-using std::size_t;
 using std::string;
 using std::unordered_set;
 
 class Solution {
-    class Matcher {
-        static constexpr int kMaxConsecutiveDigits = 3;
+    static constexpr int kMaxDigits = 3;
 
-        struct State {
-            int pos1;
-            int pos2;
-            int lengthDiff;
+    static bool isDigit(char c) { return c >= '0' && c <= '9'; }
+    static bool isLetter(char c) { return c >= 'a' && c <= 'z'; }
 
-            bool operator==(const State&) const = default;
-        };
+    static long long packState(int i, int j, int diff) {
+        constexpr int kFieldBits = 20;
+        constexpr int kDiffMask = (1 << kFieldBits) - 1;
+        return (static_cast<long long>(i) << (2 * kFieldBits)) |
+               (static_cast<long long>(j) << kFieldBits) |
+               (diff & kDiffMask);
+    }
 
-        struct StateHash {
-            size_t operator()(const State& state) const noexcept {
-                size_t seed = hash<int>{}(state.pos1);
-                combineHash(seed, hash<int>{}(state.pos2));
-                combineHash(seed, hash<int>{}(state.lengthDiff));
-                return seed;
-            }
-        };
+    template <typename TryNext>
+    static bool tryExpandDigits(const string& s, int pos, TryNext&& tryNext) {
+        int n = static_cast<int>(s.size());
+        int value = 0;
+        for (int end = pos; end < min(pos + kMaxDigits, n) && isDigit(s[end]); ++end) {
+            value = value * 10 + (s[end] - '0');
+            if (tryNext(end + 1, value)) return true;
+        }
+        return false;
+    }
 
-        const string& first;
-        const string& second;
-        unordered_set<State, StateHash> failedStates;
+    static bool canMatch(const string& s1, const string& s2, int i, int j, int diff,
+                         unordered_set<long long>& failed) {
+        int m = static_cast<int>(s1.size()), n = static_cast<int>(s2.size());
+        if (i == m && j == n) return diff == 0;
 
-    public:
-        explicit Matcher(const string& first, const string& second)
-            : first(first), second(second) {}
+        long long key = packState(i, j, diff);
+        if (failed.contains(key)) return false;
 
-        bool canMatch() {
-            return canMatchFrom(0, 0, 0);
+        if (tryExpandDigits(s1, i, [&](int next, int skip) {
+                return canMatch(s1, s2, next, j, diff + skip, failed);
+            }) ||
+            tryExpandDigits(s2, j, [&](int next, int skip) {
+                return canMatch(s1, s2, i, next, diff - skip, failed);
+            })) {
+            return true;
         }
 
-    private:
-        bool canMatchFrom(int pos1, int pos2, int lengthDiff) {
-            if (isAtEnd(first, pos1) && isAtEnd(second, pos2)) {
-                return lengthDiff == 0;
-            }
-
-            const State state{pos1, pos2, lengthDiff};
-            if (failedStates.contains(state)) {
-                return false;
-            }
-
-            if (tryExpandFirst(pos1, pos2, lengthDiff) ||
-                tryExpandSecond(pos1, pos2, lengthDiff) ||
-                canAdvanceLetters(pos1, pos2, lengthDiff)) {
-                return true;
-            }
-
-            failedStates.insert(state);
-            return false;
+        bool matched = false;
+        if (diff > 0 && j < n && isLetter(s2[j])) {
+            matched = canMatch(s1, s2, i, j + 1, diff - 1, failed);
+        } else if (diff < 0 && i < m && isLetter(s1[i])) {
+            matched = canMatch(s1, s2, i + 1, j, diff + 1, failed);
+        } else if (diff == 0 && i < m && j < n &&
+                   isLetter(s1[i]) && isLetter(s2[j]) && s1[i] == s2[j]) {
+            matched = canMatch(s1, s2, i + 1, j + 1, 0, failed);
         }
 
-        bool tryExpandFirst(int pos1, int pos2, int lengthDiff) {
-            return tryExpandDigits(first, pos1, [&](int nextPos1, int skip) {
-                return canMatchFrom(nextPos1, pos2, lengthDiff + skip);
-            });
-        }
-
-        bool tryExpandSecond(int pos1, int pos2, int lengthDiff) {
-            return tryExpandDigits(second, pos2, [&](int nextPos2, int skip) {
-                return canMatchFrom(pos1, nextPos2, lengthDiff - skip);
-            });
-        }
-
-        template <typename TryNext>
-        static bool tryExpandDigits(const string& encoded, int startPos, TryNext&& tryNext) {
-            if (!hasDigitAt(encoded, startPos)) {
-                return false;
-            }
-
-            int value = 0;
-            int limit = min(startPos + kMaxConsecutiveDigits, static_cast<int>(encoded.size()));
-            for (int endPos = startPos; endPos < limit && isDigit(encoded[endPos]); ++endPos) {
-                value = value * 10 + (encoded[endPos] - '0');
-                if (tryNext(endPos + 1, value)) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        bool canAdvanceLetters(int pos1, int pos2, int lengthDiff) {
-            if (lengthDiff > 0 && hasLetterAt(second, pos2)) {
-                return canMatchFrom(pos1, pos2 + 1, lengthDiff - 1);
-            }
-            if (lengthDiff < 0 && hasLetterAt(first, pos1)) {
-                return canMatchFrom(pos1 + 1, pos2, lengthDiff + 1);
-            }
-            if (lengthDiff == 0 && hasLetterAt(first, pos1) && hasLetterAt(second, pos2)) {
-                return first[pos1] == second[pos2] && canMatchFrom(pos1 + 1, pos2 + 1, 0);
-            }
-            return false;
-        }
-
-        static bool isAtEnd(const string& encoded, int pos) {
-            return pos == static_cast<int>(encoded.size());
-        }
-
-        static bool hasDigitAt(const string& encoded, int pos) {
-            return pos < static_cast<int>(encoded.size()) && isDigit(encoded[pos]);
-        }
-
-        static bool hasLetterAt(const string& encoded, int pos) {
-            return pos < static_cast<int>(encoded.size()) && isLowerLetter(encoded[pos]);
-        }
-
-        static bool isDigit(char c) {
-            return c >= '0' && c <= '9';
-        }
-
-        static bool isLowerLetter(char c) {
-            return c >= 'a' && c <= 'z';
-        }
-
-        static void combineHash(size_t& seed, size_t value) noexcept {
-            constexpr size_t kGoldenRatioMix = 0x9e3779b9;
-            seed ^= value + kGoldenRatioMix + (seed << 6) + (seed >> 2);
-        }
-    };
+        if (!matched) failed.insert(key);
+        return matched;
+    }
 
 public:
     bool possiblyEquals(string s1, string s2) {
-        Matcher matcher(s1, s2);
-        return matcher.canMatch();
+        unordered_set<long long> failed;
+        return canMatch(s1, s2, 0, 0, 0, failed);
     }
 };
